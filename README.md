@@ -85,3 +85,7 @@ python main.py
 ## 备忘
 
 - [分支](TREE.md)
+
+## 声明
+
+本应用所涉及的《Neverness To Everness》、《Limbus Company》、《Wuthering Waves》均仅为同人作品，不代表各个创作者官方的立场，且仅为个人项目。
