@@ -32,6 +32,6 @@
 
 **如果你是家长，你应该权衡基于俄罗斯方块、Limbus Company、异环（猜你想看：空想故知）和鸣潮的同人创作对你的孩子带来的影响。**
 
-本应用所涉及的《Neverness To Everness》、《Limbus Company》、《Wuthering Waves》均仅为同人作品，不代表各个创作者官方的立场，且仅为个人项目。
+本应用所涉及的《Neverness To Everness》、《Limbus Company》、《Wuthering Waves》无任何关联，不代表各个创作者官方的立场，且仅为个人项目。
 
 2026 M.W.D. 保留部分权利
