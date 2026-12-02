@@ -1,7 +1,8 @@
 """视觉特效（VFX）集合。
 
-每个特效实现 update(dt) / draw(surface, ctx)，由 VFXManager 统一开关与调度。
-ctx 提供 {ox, oy, cell, stage_rect, t} 等舞台渲染上下文。
+普通特效实现 update(dt) / draw(surface, ctx)，在舞台绘制阶段叠加。
+灰阶、马赛克与反色属于整帧后处理，实现 apply(surface)，由 VFXManager.apply_post()
+在场景 UI 绘制结束后统一执行。ctx 提供 {stage_rect, cell, t} 等渲染上下文。
 """
 from __future__ import annotations
 
@@ -13,13 +14,34 @@ import pygame
 from . import settings as S
 
 ALL_VFX = ("rain", "snow", "embers", "flash", "shake", "pulse",
-           "vignette", "scanline", "glitch", "stars", "fog")
+           "vignette", "scanline", "glitch", "stars", "fog",
+           "invert", "grayscale", "mosaic")
 
 RENDER_NAME = {
     "rain": "落雨", "snow": "飘雪", "embers": "火星", "flash": "闪光",
     "shake": "震屏", "pulse": "网格脉冲", "vignette": "暗角",
     "scanline": "扫描线", "glitch": "故障", "stars": "星空", "fog": "浓雾",
+    "invert": "反色", "grayscale": "灰阶", "mosaic": "马赛克",
 }
+
+# 剧本 / 关卡配置里可写的别名，统一归一到规范名。
+VFX_ALIASES = {
+    "inverse": "invert", "negative": "invert", "neg": "invert",
+    "反色": "invert", "反相": "invert", "反白": "invert",
+    "gray": "grayscale", "grey": "grayscale", "mono": "grayscale",
+    "bw": "grayscale", "blackwhite": "grayscale", "gray_scale": "grayscale",
+    "灰阶": "grayscale", "灰度": "grayscale", "黑白": "grayscale",
+    "pixelate": "mosaic", "pixel": "mosaic", "pixelated": "mosaic",
+    "方块化": "mosaic", "码赛克": "mosaic", "马赛克": "mosaic",
+}
+
+# 整帧后处理，不能在舞台绘制中途叠加；统一在场景绘制结束后执行。
+POST_FX_ORDER = ("grayscale", "mosaic", "invert")
+
+
+def resolve_vfx(name) -> str:
+    key = str(name or "").strip().lower()
+    return VFX_ALIASES.get(key, key)
 
 
 class Base:
@@ -254,19 +276,85 @@ class Fog(Base):
         surf.blit(ov, (0, 0))
 
 
+class Invert(Base):
+    """整帧反色：白底减去当前画面，RGB 取补、alpha 不变。"""
+
+    name = "invert"
+
+    def draw(self, surf, ctx):
+        pass
+
+    def apply(self, surf: pygame.Surface) -> None:
+        w, h = surf.get_size()
+        if w < 1 or h < 1:
+            return
+        neg = pygame.Surface((w, h))
+        neg.fill((255, 255, 255))
+        neg.blit(surf, (0, 0), special_flags=pygame.BLEND_RGB_SUB)
+        surf.blit(neg, (0, 0))
+
+
+class Grayscale(Base):
+    """整帧灰阶：8 位灰度调色板逐像素映射，不缩放，因此不会马赛克。"""
+
+    name = "grayscale"
+
+    def __init__(self):
+        super().__init__()
+        self._palettes: dict = {}
+
+    def draw(self, surf, ctx):
+        pass
+
+    def apply(self, surf: pygame.Surface) -> None:
+        w, h = surf.get_size()
+        if w < 1 or h < 1:
+            return
+        key = (w, h)
+        pal = self._palettes.get(key)
+        if pal is None:
+            pal = pygame.Surface((w, h), depth=8)
+            pal.set_palette([(i, i, i) for i in range(256)])
+            self._palettes[key] = pal
+        pal.blit(surf, (0, 0))
+        surf.blit(pal.convert(surf), (0, 0))
+
+
+class Mosaic(Base):
+    """整帧马赛克：缩小后最近邻放大，独立开关，不再由灰阶附带。"""
+
+    name = "mosaic"
+    BLOCK = 4
+
+    def draw(self, surf, ctx):
+        pass
+
+    def apply(self, surf: pygame.Surface) -> None:
+        w, h = surf.get_size()
+        if w < 1 or h < 1:
+            return
+        small = pygame.transform.scale(surf, (max(1, w // self.BLOCK),
+                                              max(1, h // self.BLOCK)))
+        surf.blit(pygame.transform.scale(small, (w, h)), (0, 0))
+
+
 REGISTRY = {cls.name: cls for cls in
-            (Rain, Snow, Embers, Flash, Shake, Pulse, Vignette, Scanline, Glitch, Stars, Fog)}
+            (Rain, Snow, Embers, Flash, Shake, Pulse, Vignette, Scanline,
+             Glitch, Stars, Fog, Invert, Grayscale, Mosaic)}
 
 
 class VFXManager:
     def __init__(self, enabled=None):
-        self.enabled = set(enabled or [])
         self.instances: dict = {n: REGISTRY[n]() for n in REGISTRY}
+        self.enabled: set = set()
+        self.set_enabled(enabled or [])
 
     def set_enabled(self, names) -> None:
-        self.enabled = set(n for n in names if n in REGISTRY)
+        self.enabled = {n for n in (resolve_vfx(x) for x in names)
+                        if n in REGISTRY}
 
     def toggle(self, name: str) -> bool:
+        name = resolve_vfx(name)
         if name not in REGISTRY:
             return False
         if name in self.enabled:
@@ -276,13 +364,13 @@ class VFXManager:
         return True
 
     def is_on(self, name: str) -> bool:
-        return name in self.enabled
+        return resolve_vfx(name) in self.enabled
 
     def instance(self, name: str):
-        return self.instances.get(name)
+        return self.instances.get(resolve_vfx(name))
 
     def trigger(self, name: str, amount=1.0) -> None:
-        inst = self.instances.get(name)
+        inst = self.instance(name)
         if inst and hasattr(inst, "trigger"):
             inst.trigger(amount)
 
@@ -299,6 +387,12 @@ class VFXManager:
 
     def draw(self, surf: pygame.Surface, ctx: dict) -> None:
         for n in sorted(self.enabled):
-            if n == "shake":
+            if n == "shake" or n in POST_FX_ORDER:
                 continue
             self.instances[n].draw(surf, ctx)
+
+    def apply_post(self, surf: pygame.Surface, ctx: dict | None = None) -> None:
+        """整帧后处理：由 PlayScene 在 UI 绘制完毕后调用。"""
+        for n in POST_FX_ORDER:
+            if n in self.enabled:
+                self.instances[n].apply(surf)

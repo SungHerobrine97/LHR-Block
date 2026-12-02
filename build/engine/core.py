@@ -18,7 +18,7 @@ from .pieces import Bag, Piece, is_known, rotations_of
 from .save import SaveData
 from .scriptvm import Runner, Stmt, split_args
 from .stage import EMPTY, WALL, Stage, touching
-from .vfx import VFXManager
+from .vfx import VFXManager, resolve_vfx
 
 AIM, FALL, OVER = "aim", "fall", "over"
 
@@ -46,6 +46,7 @@ class Core:
         self.blocking = False
         self.toast: List[Tuple[str, float, tuple]] = []
         self.hide_dialogue = False
+        self.hide_info_ui = False
 
         self.request_quit = False
         self.reset()
@@ -96,6 +97,7 @@ class Core:
             (self.level["blocks"].get("fall_interval") or 0.30))
         self.best_row = self.actor.top_row
         self.hide_dialogue = False
+        self.hide_info_ui = False
         self.vfx.set_enabled(self.level.get("vfx") or [])
         self.freeze_timer = 0.0
         self._jump_latch = False
@@ -814,6 +816,10 @@ class Core:
             "lose": self._cmd_lose,
             "drop": self._cmd_drop,
             "vfx": self._cmd_vfx,
+            "hud": self._cmd_hud,
+            "ui": self._cmd_hud,
+            "info": self._cmd_hud,
+            "演出信息": self._cmd_hud,
             "clear": self._cmd_clear,
             "reset": self._cmd_reset,
             "quit": self._cmd_quit,
@@ -909,12 +915,31 @@ class Core:
         parts = (arg or "").split()
         if not parts:
             return
-        name = parts[0]
+        raw = parts[0]
+        name = resolve_vfx(raw)
+        if name not in self.vfx.instances:
+            self.push_toast(f"未知 VFX：{raw}", S_WARN)
+            return
         flag = parts[1].lower() if len(parts) > 1 else "on"
-        if flag in ("on", "1", "true", "开", "激活"):
+        if flag in ("on", "1", "true", "开", "激活", "show"):
             self.vfx.enabled.add(name)
         else:
             self.vfx.enabled.discard(name)
+
+    def _cmd_hud(self, arg: str) -> None:
+        """hud off/on（别名 ui / info / 演出信息）：隐藏 / 显示左右演出信息面板。
+
+        不带参数时切换当前状态；对白与底部按键提示不受影响。
+        """
+        flag = (arg or "").strip().lower()
+        if flag in ("", "toggle", "切换"):
+            self.hide_info_ui = not self.hide_info_ui
+        elif flag in ("off", "0", "false", "hide", "hidden", "关", "关闭", "隐藏"):
+            self.hide_info_ui = True
+        elif flag in ("on", "1", "true", "show", "开", "显示"):
+            self.hide_info_ui = False
+        else:
+            self.push_toast(f"未知 HUD 参数：{arg}", S_WARN)
 
     def _cmd_clear(self, arg: str) -> None:
         self.hide_dialogue = True

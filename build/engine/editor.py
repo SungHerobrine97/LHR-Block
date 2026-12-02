@@ -470,7 +470,7 @@ class EditorScene:
             self._label(cx, y, "勾选后才计入失败判定", 11, S.DIM2)
 
         elif self.tab == TAB_VFX:    # VFX
-            self._label(cx, y, "点击开关 VFX（剧本可用 vfx 指令切换）", 11)
+            self._label(cx, y, "点击开关 VFX（剧本可用 vfx 指令切换，含反色 / 灰阶 / 马赛克）", 11)
             y += 20
             enabled = set(d.get("vfx") or [])
             self.vfx_toggles = []

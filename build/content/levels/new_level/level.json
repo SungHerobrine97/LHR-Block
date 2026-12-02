@@ -1,8 +1,8 @@
 {
   "id": "new_level",
-  "title": "新建演出",
-  "subtitle": "",
-  "author": "",
+  "title": "教程",
+  "subtitle": "虚质方块，启动！",
+  "author": "某位拉海洛方块爱好者",
   "stage": {
     "width": 10,
     "height": 20
@@ -23,7 +23,7 @@
     "concurrent": 1,
     "spawn_gap": 0.35,
     "quick_drop": true,
-    "line_clear": false,
+    "line_clear": true,
     "aim_time": [
       2.0,
       9.9
@@ -34,7 +34,7 @@
     "preview": true
   },
   "player": {
-    "spawn_col": null,
+    "spawn_col": 4,
     "move_speed": 6.4,
     "jump_height": 2.6,
     "gravity": 34.0,
@@ -49,22 +49,49 @@
     "clear": 6
   },
   "fail": {
-    "text": "败北",
-    "texts": {},
+    "text": "所有的牺牲都会被铭记",
+    "texts": {
+      "crush": "死于下落的方块",
+      "buried": "被困住",
+      "overflow": "你成功搭建了逃生通道，也许吧。"
+    },
     "crush": true,
     "buried": true,
     "stuck": false,
     "overflow": false
   },
   "vfx": [
-    "embers",
-    "glitch"
+    "glitch",
+    "invert",
+    "grayscale"
   ],
   "audio": {
     "bgm": "",
     "volume": 100
   },
-  "events": [],
+  "events": [
+    {
+      "trigger": "on_start",
+      "param": null,
+      "script": "\\ hud off \n作者: 很高兴你接触了这个项目。\n作者: 这里会教你这个游戏的基础玩法。\n作者: 首先，所有的操作和按键都显示在窗口下方，这次先让方块落下去。",
+      "mode": "blocking",
+      "once": true
+    },
+    {
+      "trigger": "on_row",
+      "param": 2,
+      "script": "作者: 结束了？\n作者: 其实结果已经没有那么重要了，你可以回到编辑器首页自己新建一个关卡。\n作者: 什么？你问我这玩法怎么来的？\n作者: 我记得之前有一大群玩家未能从达妮娅的隐藏关卡里逃出生天。\n作者: 所以这个想法就有了。\n作者: 然后我去找了一下Figma结果把我额度干超了。\n作者: 然后我找了以下Workbuddy才有了现在的应用。\n作者: 这个演出不会消失，你也可以自己做一个演出出来。\n作者: 至于原作，它的名字被抹去了。\n作者: 但至少它曾经存在过。\n作者: 不说这么多了，这之后是你的事情了。\n作者: 你自己看着怎么玩吧。",
+      "mode": "blocking",
+      "once": true
+    },
+    {
+      "trigger": "on_lock",
+      "param": null,
+      "script": "",
+      "mode": "ambient",
+      "once": true
+    }
+  ],
   "shapes": [],
   "terrain": [
     "..........",

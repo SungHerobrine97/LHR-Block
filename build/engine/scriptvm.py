@@ -13,7 +13,9 @@
     drop 形状 [列] [朝向] [块数] [slow]
                            指定形状与落点投放；列可为数字 / player / random；
                            带 slow 时只跳过倒计时，按正常速度落下
-    vfx <name> on|off      激活 / 解除 VFX
+    vfx <name> on|off      激活 / 解除 VFX（含 invert 反色 / grayscale 灰阶 /
+                           mosaic 马赛克，支持 gray / 反色 / 马赛克 等别名）
+    hud on|off             隐藏 / 显示左右演出信息面板（别名 ui / info；省略则切换）
     clear                  文本消除（清空对白与字幕）
     reset                  重置舞台
     quit                   关闭游戏

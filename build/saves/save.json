@@ -1,12 +1,12 @@
 {
   "version": 1,
   "created": 0,
-  "last_level": "tutorial",
+  "last_level": "new_level",
   "levels": {
     "tutorial": {
       "cleared": false,
       "best_row": 11,
-      "attempts": 2,
+      "attempts": 3,
       "clears": 0,
       "best_ms": null
     },
@@ -61,8 +61,8 @@
     },
     "new_level": {
       "cleared": false,
-      "best_row": null,
-      "attempts": 0,
+      "best_row": 12,
+      "attempts": 4,
       "clears": 0,
       "best_ms": null
     }

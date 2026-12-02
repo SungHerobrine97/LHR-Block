@@ -513,8 +513,9 @@ class PlayScene(Scene):
         if core.runner.active and core.blocking:
             self._draw_pause_badge(surf, view)
 
-        self._draw_left(surf, lay["left"], core)
-        self._draw_right(surf, lay["right"], core, view, cell)
+        if not core.hide_info_ui:
+            self._draw_left(surf, lay["left"], core)
+            self._draw_right(surf, lay["right"], core, view, cell)
         self._draw_dialogue(surf, lay["dialogue"], core)
         if self.focus_lost:
             self._draw_focus_lost(surf, w, h)
@@ -551,6 +552,9 @@ class PlayScene(Scene):
             if active:
                 active.add("空格 / 点击 / 方向键")
         ui.draw_hint_bar(surf, lay["hint"], hint, active=active)
+
+        # 反色 / 灰阶作用于整帧（含 UI 与结算层），必须在所有绘制之后执行。
+        core.vfx.apply_post(surf, ctx)
 
     # -------------------------------------------------- 面板
     def _draw_left(self, surf, rect, core):
