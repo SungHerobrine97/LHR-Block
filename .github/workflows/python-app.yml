@@ -44,8 +44,8 @@ jobs:
         --add-data "engine/*.py;engine" `
         --add-data "content/presets/*.json;content/presets"  `
         --add-data "export/*.json;export" `
-        --add-data "assets/*.*;assets" `
-        --add-data "*.ico;." `
+        --add-data "assets/*.*;assets"  `
+        --add-data "*.ico;."  `
         main.py `
         --name "Laharoi Block Story Editor Dev Build" `
         --icon "icons.ico"
