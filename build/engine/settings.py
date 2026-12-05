@@ -6,11 +6,12 @@ import os
 import pygame
 
 APP_TITLE = "虚质方块自制剧情编辑器"
-APP_VERSION = "26.12.1"
+APP_VERSION = "26.12.2"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(_HERE)                 # build/
 PROJECT_ROOT = os.path.dirname(ROOT)          # 工作区根目录
+APP_ICON = os.path.join(ROOT, "icons.ico")    # 与 build.ps1 的 --icon 参数一致
 
 CONTENT_DIR = os.path.join(ROOT, "content")
 LEVELS_DIR = os.path.join(CONTENT_DIR, "levels")

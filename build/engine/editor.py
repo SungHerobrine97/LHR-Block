@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import webbrowser
 
 import pygame
 
@@ -36,6 +37,37 @@ HELP_LINES = [
     "左侧「剧本」页管理事件与脚本；右侧常驻显示当前事件的触发属性",
     "F1 打开 / 关闭本帮助 · 文件菜单可保存、载入、导入、导出与返回",
 ]
+
+# 「关于」页面（对应 Figma node 296:4 "About Content"）
+ABOUT_BG = (50, 50, 50)          # #323232
+ABOUT_LOGO = os.path.join(S.ROOT, "assets", "about_logo.png")
+ABOUT_COPYRIGHT = "2020 - 2026 MixerWangDev，保留部分权利"
+ABOUT_DISCLAIMER = ("本应用非官方产品，和鸣潮、异环和Limbus Company无任何关联，"
+                    "仅为个人同人项目，不反映原始游戏内世界状态，也不代表各个创作者的立场。")
+ABOUT_INTRO = ("你说得对，但是这个二创编辑器原型是鸣潮的一个神人小游戏"
+               "（你是真不知道那些玩家被达妮娅的隐藏关卡做局多少次了吗？），"
+               "你的任务是通过剧本里的各种脚本和指令，并搞出各种各样的神人操作，"
+               "最终让舞台里的角色达成你想要的结局。")
+ABOUT_LINKS = [
+    ("Github", "https://github.com/SungHerobrine97/LHR-Block"),
+    ("作者B站主页", "https://space.bilibili.com/488439669"),
+]
+_ABOUT_LOGO_CACHE = None
+
+
+def _about_logo():
+    """懒加载并缓存 Logo（设计稿中 260x60 的白色 SVG 已导出为 PNG）。"""
+    global _ABOUT_LOGO_CACHE
+    if _ABOUT_LOGO_CACHE is None:
+        img = None
+        if os.path.isfile(ABOUT_LOGO):
+            try:
+                raw = pygame.image.load(ABOUT_LOGO).convert_alpha()
+                img = pygame.transform.smoothscale(raw, (260, 60))
+            except Exception:      # noqa: BLE001
+                img = None
+        _ABOUT_LOGO_CACHE = img
+    return _ABOUT_LOGO_CACHE
 
 
 class EditorScene:
@@ -73,6 +105,8 @@ class EditorScene:
         self.prop_scroll = 0             # 右侧事件属性栏的滚动
         self._drag_scroll = None         # 左键拖动滚动条：(区域, 抓取偏移, body, content_h)
         self.help_open = False
+        self.about_open = False
+        self.about_links: list = []      # [(rect, url)]，绘制时填充，供点击命中
         self._built_size = None
         self.left_widgets: list = []
         self.prop_widgets: list = []
@@ -234,8 +268,7 @@ class EditorScene:
             ("帮助", [
                 {"label": "快捷键说明", "shortcut": "F1",
                  "cb": self._toggle_help},
-                {"label": "关于编辑器", "cb": lambda: self._flash(
-                    f"虚质方块二创编辑器 v{S.APP_VERSION}")},
+                {"label": "关于编辑器", "cb": self._toggle_about},
             ]),
         ]
 
@@ -700,6 +733,10 @@ class EditorScene:
 
     def _toggle_help(self):
         self.help_open = not self.help_open
+
+    def _toggle_about(self):
+        self.about_open = not self.about_open
+        self.help_open = False
 
     # ============================================================ 形状
     def _shapes(self) -> list:
@@ -1372,6 +1409,22 @@ class EditorScene:
             self._flash(f"操作出错（已忽略）：{type(exc).__name__}: {exc}")
 
     def _handle(self, ev):
+        # 「关于」页面为模态层：只响应关闭与链接点击
+        if self.about_open:
+            if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+                for rect, url in self.about_links:
+                    if rect.collidepoint(ev.pos):
+                        try:
+                            webbrowser.open(url)
+                        except Exception:      # noqa: BLE001
+                            pass
+                        return
+                self.about_open = False
+            elif ev.type == pygame.KEYDOWN and ev.key in (
+                    pygame.K_ESCAPE, pygame.K_F1):
+                self.about_open = False
+            return
+
         w, h = self.app.screen.get_size()
         rt = self._rects(w, h)
 
@@ -1654,6 +1707,100 @@ class EditorScene:
 
         if self.help_open:
             self._draw_help(surf, w, h)
+        if self.about_open:
+            self._draw_about(surf, w, h)
+
+    def _draw_about(self, surf, w, h):
+        """按 Figma「About Content」绘制关于页：深灰底、Logo、介绍与可点击链接。"""
+        # 设计稿 720 宽、内边距 32、子项间距 8、纵向 hug；窗口过小时等比缩放
+        scale = min(1.0, (w - 40) / 720, (h - 40) / 366)
+        pw = int(720 * scale)
+        px = (w - pw) // 2
+        pad = int(32 * scale)
+        gap = max(3, int(8 * scale))
+        title_size = max(10, int(24 * scale))
+        body_size = max(9, int(12 * scale))
+
+        # 先量出内容高度，让面板像设计稿一样贴合内容
+        inner = pw - pad * 2
+        fnt_b = S.font(body_size, True)
+        fnt_r = S.font(body_size)
+        n_copy = len(S.wrap(ABOUT_COPYRIGHT, fnt_b, inner))
+        n_disc = len(S.wrap(ABOUT_DISCLAIMER, fnt_b, inner))
+        n_intro = len(S.wrap(ABOUT_INTRO, fnt_r, inner))
+        line_h = body_size + 3
+        logo_h = int(60 * scale) if _about_logo() is not None else 0
+        content_h = (logo_h + gap if logo_h else 0)
+        content_h += title_size + 5 + gap
+        content_h += (n_copy + n_disc) * line_h + gap * 2
+        content_h += n_intro * line_h + gap
+        content_h += line_h + gap
+        content_h += line_h + gap
+        content_h += line_h
+        ph = min(h - 24, content_h + pad * 2)
+        py = (h - ph) // 2
+
+        ov = pygame.Surface((w, h), pygame.SRCALPHA)
+        ov.fill((6, 8, 14, 170))
+        surf.blit(ov, (0, 0))
+        S.round_rect(surf, pygame.Rect(px, py, pw, ph), ABOUT_BG, 10)
+
+        x = px + pad
+        y = py + pad
+
+        logo = _about_logo()
+        if logo is not None:
+            lw = int(260 * scale)
+            lh = int(60 * scale)
+            img = pygame.transform.smoothscale(logo, (lw, lh))
+            surf.blit(img, (x, y))
+            y += lh + gap
+
+        S.draw_text(surf, "虚质方块二创编辑器", (x, y), title_size,
+                    (255, 255, 255), True)
+        y += title_size + 5 + gap
+
+        for text in (ABOUT_COPYRIGHT, ABOUT_DISCLAIMER):
+            for line in S.wrap(text, fnt_b, inner):
+                surf.blit(fnt_b.render(line, True, (255, 255, 255)), (x, y))
+                y += line_h
+            y += gap
+
+        for line in S.wrap(ABOUT_INTRO, fnt_r, inner):
+            surf.blit(fnt_r.render(line, True, (255, 255, 255)), (x, y))
+            y += line_h
+        y += gap
+
+        surf.blit(fnt_r.render(f"版本号：v{S.APP_VERSION}", True, (255, 255, 255)),
+                  (x, y))
+        y += body_size + 3 + gap
+
+        # 居中链接行：Github · 作者B站主页（下划线，可点击打开浏览器）
+        bold = S.font(body_size, True)
+        sep = " · "
+        widths = [bold.size(label)[0] for label, _ in ABOUT_LINKS]
+        sep_w = bold.size(sep)[0]
+        total = sum(widths) + sep_w * (len(ABOUT_LINKS) - 1)
+        lx = px + (pw - total) // 2
+        self.about_links = []
+        for i, (label, url) in enumerate(ABOUT_LINKS):
+            tw = widths[i]
+            hot = pygame.Rect(lx, y, tw, body_size + 4).collidepoint(
+                pygame.mouse.get_pos())
+            color = S.ACCENT if hot else (255, 255, 255)
+            surf.blit(bold.render(label, True, color), (lx, y))
+            pygame.draw.line(surf, color, (lx, y + body_size + 1),
+                             (lx + tw, y + body_size + 1), 1)
+            self.about_links.append(
+                (pygame.Rect(lx, y, tw, body_size + 4), url))
+            lx += tw
+            if i < len(ABOUT_LINKS) - 1:
+                surf.blit(bold.render(sep, True, (255, 255, 255)), (lx, y))
+                lx += sep_w
+        y += body_size + 3 + gap
+
+        S.draw_text(surf, "按下Esc可关闭此页面", (px + pw // 2, y),
+                    body_size, (255, 255, 255), True, anchor="midtop")
 
     def _draw_scrolled(self, surf, body, labels, widgets, dy, mouse):
         old_clip = surf.get_clip()

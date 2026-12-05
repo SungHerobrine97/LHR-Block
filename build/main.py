@@ -1,7 +1,10 @@
 """程序入口。"""
 from __future__ import annotations
 
+import io
 import os
+import re
+import struct
 import sys
 
 import pygame
@@ -15,17 +18,62 @@ from engine.save import SaveData       # noqa: E402
 from engine.scenes import MenuScene, Scene  # noqa: E402
 
 
+def _icon_from_build_script():
+    """优先读取 build.ps1 里 --icon 指令的参数，与打包图标保持一致。"""
+    ps1 = os.path.join(S.ROOT, "build.ps1")
+    if os.path.isfile(ps1):
+        try:
+            with open(ps1, "r", encoding="utf-8-sig") as fh:
+                match = re.search(r'--icon\s+"?([^"\r\n]+)"?', fh.read())
+            if match:
+                name = match.group(1).strip().strip('"')
+                path = os.path.join(S.ROOT, name)
+                if os.path.isfile(path):
+                    return path
+        except Exception:      # noqa: BLE001
+            pass
+    return S.APP_ICON
+
+
+def _load_window_icon():
+    """加载 --icon 指定的图片作为窗口图标；找不到时返回 None。
+
+    打包后图标文件不随包分发（由 PyInstaller 直接嵌入 exe），此时返回 None，
+    让 Windows 使用 exe 自带的图标，仍与 --icon 参数保持一致。
+    """
+    path = _icon_from_build_script()
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+        if len(data) >= 6 and struct.unpack_from("<H", data, 2)[0] == 1:
+            # ICO：pygame 无法直接解码，提取其中最大的内嵌 PNG
+            count = struct.unpack_from("<H", data, 4)[0]
+            best = None
+            for i in range(count):
+                size, pos = struct.unpack_from("<II", data, 6 + 16 * i + 8)
+                blob = data[pos:pos + size]
+                if blob[:8] == b"\x89PNG\r\n\x1a\n" and \
+                        (best is None or size > best[0]):
+                    best = (size, blob)
+            if best is not None:
+                return pygame.image.load(io.BytesIO(best[1]))
+        return pygame.image.load(path)
+    except Exception:      # noqa: BLE001
+        return None
+
+
 class App:
     def __init__(self):
         pygame.init()
         S.ensure_dirs()
         pygame.display.set_caption(f"{S.APP_TITLE}  v{S.APP_VERSION}")
         try:
-            icon = pygame.Surface((32, 32), pygame.SRCALPHA)
-            pygame.draw.rect(icon, S.ACCENT, pygame.Rect(6, 14, 20, 12), border_radius=3)
-            pygame.draw.rect(icon, S.GOLD, pygame.Rect(10, 4, 12, 10), border_radius=3)
-            pygame.display.set_icon(icon)
-        except Exception:
+            icon = _load_window_icon()
+            if icon is not None:
+                pygame.display.set_icon(icon)
+        except Exception:      # noqa: BLE001
             pass
         self.screen = pygame.display.set_mode((1120, 720), pygame.RESIZABLE)
         self.clock = pygame.time.Clock()
