@@ -2,6 +2,8 @@
 
 <h1 align="center">虚质方块二创编辑器</h1>
 
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/SungHerobrine97/LHR-Block)
+
 ## 概述
 
 此项目为通过WorkBuddy生成的~~俄罗斯~~虚质方块~~小游戏~~二创编辑器，~~可以使用编辑器来创作自己的演出~~。
