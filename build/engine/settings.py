@@ -6,7 +6,7 @@ import os
 import pygame
 
 APP_TITLE = "虚质方块自制剧情编辑器"
-APP_VERSION = "26.12.2"
+APP_VERSION = "26.12.3"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(_HERE)                 # build/

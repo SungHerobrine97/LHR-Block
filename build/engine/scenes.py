@@ -78,7 +78,7 @@ class MenuScene(Scene):
         if not self.levels:
             self.levels = [L.Level(default_level_data(), None)]
         self.presets = L.list_presets()
-        self.preset_names = ["（无）"] + [p.get("name", p.get("id"))
+        self.preset_names = ["（无）"] + [p.get("name") or p.get("id")
                                           for p in self.presets]
         self.index = max(0, min(self.index, len(self.levels) - 1))
         self._build()
@@ -335,6 +335,7 @@ class PlayScene(Scene):
         _a0 = getattr(app, "audio", None)
         if _a0:
             _a0.set_level_dir(L.level_root(level))
+            _a0.set_preset_dir(getattr(level, "preset_dir", None))
         self.core = Core(level, None if preview else app.save, _a0)
         self.core.on_quit = lambda: setattr(app, "running", False)
         self.preview = preview

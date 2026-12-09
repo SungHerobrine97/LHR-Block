@@ -191,6 +191,8 @@ class Audio:
         self.muted = False
         # 当前关卡的根目录：关卡自带的音效/音乐优先从这里查找
         self.level_dir = None
+        # 当前叠加的特色玩法目录：玩法自带的音乐次之
+        self.preset_dir = None
         if not enabled:
             return
         try:
@@ -309,6 +311,10 @@ class Audio:
         """设置当前关卡根目录；关卡内自带的音频文件会优先在这里查找。"""
         self.level_dir = directory or None
 
+    def set_preset_dir(self, directory: str | None) -> None:
+        """设置当前叠加的特色玩法目录；玩法自带的音乐会在这里查找。"""
+        self.preset_dir = directory or None
+
     @staticmethod
     def _find_in(directory: str | None, name: str):
         if not name or not directory:
@@ -325,14 +331,15 @@ class Audio:
         return None
 
     def find_file(self, name: str):
-        """先查当前关卡根目录，再退回全局 content/audio 目录。"""
+        """先查关卡目录，再查特色玩法目录，最后退回全局 content/audio。"""
         return (self._find_in(self.level_dir, name)
+                or self._find_in(self.preset_dir, name)
                 or self._find_in(AUDIO_DIR, name))
 
     def list_files(self) -> list:
-        """当前关卡自带音频 + 全局音频（去重、排序）。"""
+        """关卡自带音频 + 玩法自带音频 + 全局音频（去重、排序）。"""
         out = []
-        for directory in (self.level_dir, AUDIO_DIR):
+        for directory in (self.level_dir, self.preset_dir, AUDIO_DIR):
             if not os.path.isdir(directory or ""):
                 continue
             for fn in sorted(os.listdir(directory)):

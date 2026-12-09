@@ -79,6 +79,7 @@ class EditorScene:
         _a0 = getattr(app, "audio", None)
         if _a0:
             _a0.set_level_dir(L.level_root(self.level))
+            _a0.set_preset_dir(None)
         self.stage = Stage(self.level.width, self.level.height)
         rows = self.level.get("terrain") or []
         if rows:
