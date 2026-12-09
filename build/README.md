@@ -230,8 +230,8 @@ build/
 ├─ smoke_test.py         冒烟测试（python smoke_test.py）
 ├─ engine/               引擎（舞台/方块/小人/剧本VM/VFX/存档/场景/编辑器）
 ├─ content/
-│  ├─ levels/            演出（关卡）JSON
-│  ├─ presets/           特色玩法预设
+│  ├─ levels/            演出（关卡），每份一个目录，内含 level.json
+│  ├─ presets/           特色玩法，每种一个目录，内含 preset.json
 │  └─ stories/           剧情文本
 └─ saves/                存档
 ```

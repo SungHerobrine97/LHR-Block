@@ -579,21 +579,87 @@ def save_story(name: str, text: str) -> str:
     return p
 
 
-def load_preset(path: str) -> dict | None:
-    return load_json(path)
+# 特色玩法目录布局：content/presets/<玩法>/preset.json，兼容旧版平铺 json。
+PRESET_FILE = "preset.json"
 
 
-def list_presets() -> List[dict]:
+def preset_dir_for(pid: str) -> str:
+    """按玩法 id 返回它在 content/presets 下的专属目录。"""
+    return os.path.join(S.PRESETS_DIR, safe_name(pid) or "untitled")
+
+
+def migrate_flat_presets() -> None:
+    """把旧版平铺的 content/presets/*.json 收进各自的玩法目录。
+
+    目标目录已经有 preset.json 时保留旧文件不动（由 list_presets 去重），
+    避免覆盖用户后来修改过的内容。
+    """
     S.ensure_dirs()
-    out = []
     for fn in sorted(os.listdir(S.PRESETS_DIR)):
         if not fn.lower().endswith(".json"):
             continue
-        raw = load_json(os.path.join(S.PRESETS_DIR, fn))
-        if raw:
-            raw.setdefault("id", os.path.splitext(fn)[0])
-            raw["_file"] = fn
-            out.append(raw)
+        src = os.path.join(S.PRESETS_DIR, fn)
+        if not os.path.isfile(src):
+            continue
+        raw = load_json(src) or {}
+        pid = raw.get("id") or os.path.splitext(fn)[0]
+        d = preset_dir_for(str(pid))
+        dst = os.path.join(d, PRESET_FILE)
+        if os.path.isfile(dst):
+            continue
+        os.makedirs(d, exist_ok=True)
+        try:
+            os.replace(src, dst)
+        except OSError:
+            pass
+
+
+def load_preset(path: str) -> dict | None:
+    """载入特色玩法：path 可以是玩法目录，也可以是 preset.json / 旧版平铺 json。"""
+    if os.path.isdir(path):
+        candidate = os.path.join(path, PRESET_FILE)
+        if not os.path.isfile(candidate):
+            others = [f for f in sorted(os.listdir(path))
+                      if f.lower().endswith(".json")]
+            if not others:
+                return None
+            candidate = os.path.join(path, others[0])
+        path = candidate
+    raw = load_json(path)
+    if raw is None:
+        return None
+    stem = os.path.splitext(os.path.basename(path))[0]
+    if stem.lower() == "preset":
+        stem = os.path.basename(os.path.dirname(path)) or stem
+    raw.setdefault("id", stem)
+    return raw
+
+
+def list_presets() -> List[dict]:
+    """列出所有特色玩法：每个玩法目录一份，同时兼容旧版平铺的 json 文件。"""
+    S.ensure_dirs()
+    out = []
+    seen_ids = set()
+    for name in sorted(os.listdir(S.PRESETS_DIR)):
+        p = os.path.join(S.PRESETS_DIR, name)
+        if os.path.isdir(p):
+            candidate = os.path.join(p, PRESET_FILE)
+            if not os.path.isfile(candidate):
+                others = [f for f in sorted(os.listdir(p))
+                          if f.lower().endswith(".json")]
+                if not others:
+                    continue
+                candidate = os.path.join(p, others[0])
+        elif name.lower().endswith(".json"):
+            candidate = p
+        else:
+            continue
+        raw = load_preset(candidate)
+        if not raw or raw.get("id") in seen_ids:
+            continue
+        seen_ids.add(raw.get("id"))
+        raw["_file"] = os.path.relpath(candidate, S.PRESETS_DIR).replace(os.sep, "/")
+        out.append(raw)
     return out
 
 
