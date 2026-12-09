@@ -245,6 +245,8 @@ class Level:
     def __init__(self, data: dict | None = None, path: str | None = None):
         self.data = _deep_merge(DEFAULTS, data or {})
         self.path = path
+        # 叠加特色玩法后指向该玩法目录，供音频查找自带音乐
+        self.preset_dir: str | None = None
 
     # -------------------------------------------------- 属性
     def __getitem__(self, key):
@@ -632,6 +634,9 @@ def load_preset(path: str) -> dict | None:
     if stem.lower() == "preset":
         stem = os.path.basename(os.path.dirname(path)) or stem
     raw.setdefault("id", stem)
+    # preset.json 里的 name 就是菜单显示名；缺省时退回 id
+    raw.setdefault("name", raw["id"])
+    raw["_dir"] = os.path.dirname(os.path.abspath(path))
     return raw
 
 
@@ -664,10 +669,12 @@ def list_presets() -> List[dict]:
 
 
 def apply_preset(lv: Level, preset: dict) -> Level:
-    """把特色玩法预设叠加到关卡上。"""
-    body = {k: v for k, v in preset.items() if k not in ("id", "_file", "name", "desc")}
+    """把特色玩法预设叠加到关卡上（含玩法目录内的音乐）。"""
+    body = {k: v for k, v in preset.items()
+            if k not in ("id", "_file", "_dir", "name", "desc")}
     lv.data = _deep_merge(lv.data, body)
     lv.data["tags"] = sorted(set(lv.data.get("tags", []) + [preset.get("id", "preset")]))
+    lv.preset_dir = preset.get("_dir")
     return lv
 
 
